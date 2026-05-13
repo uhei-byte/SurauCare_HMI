@@ -2,21 +2,22 @@
 <html lang="ms">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <!-- Ditambah viewport-fit=cover untuk sokongan skrin iPhone (Notch/Dynamic Island) -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     
-    <!-- Meta Tags PWA (Progressive Web App) -->
+    <!-- Meta Tags PWA (Progressive Web App) iOS & Android -->
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="SurauCare">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="theme-color" content="#115e59">
     
-    <!-- Favicon & Apple Touch Icon -->
+    <!-- Favicon & Apple Touch Icon (Mesti tepat untuk paparan "Add to Home Screen") -->
     <link rel="icon" type="image/jpeg" href="https://i.postimg.cc/bNfD59xD/7d33a689-333e-4f65-b649-c5ea7c2dc7c2.jpg">
     <link rel="apple-touch-icon" href="https://i.postimg.cc/bNfD59xD/7d33a689-333e-4f65-b649-c5ea7c2dc7c2.jpg">
 
-    <!-- Web App Manifest (Injected via Data URI untuk sokongan 1 Fail) -->
-    <link rel="manifest" href='data:application/manifest+json,{"name":"Sistem Penilaian Bilik Solat IKN","short_name":"SurauCare","start_url":".","display":"standalone","theme_color":"#115e59","background_color":"#f8fafc","icons":[{"src":"https://i.postimg.cc/bNfD59xD/7d33a689-333e-4f65-b649-c5ea7c2dc7c2.jpg","sizes":"512x512","type":"image/jpeg","purpose":"any maskable"}]}'>
+    <!-- Manifest PWA Dinamik -->
+    <link id="dynamic-manifest" rel="manifest">
 
     <title>SurauCare HMI</title>
     
@@ -54,23 +55,40 @@
         
         /* Hilangkan scrollbar pada kawasan navigasi tab di mobile */
         .hide-scroll::-webkit-scrollbar { display: none; }
-        .hide-scroll { -ms-overflow-style: none; scrollbar-width: none; }
+        .hide-scroll { 
+            -ms-overflow-style: none; 
+            scrollbar-width: none; 
+            -webkit-overflow-scrolling: touch; /* Momentum scroll untuk iOS */
+        }
         
         .radio-group-wrapper { display: flex; box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05); border-radius: 0.375rem; }
+
+        /* Pengoptimuman CSS Mobile-First (iOS/Apple Native Feel) */
+        @media screen and (max-width: 768px) {
+            /* Elak auto-zoom di iPhone bila tekan ruangan form */
+            input, select, textarea {
+                font-size: 16px !important; 
+            }
+            /* Standard Apple Touch Target Minimum 44px untuk kebolehgunaan jari */
+            button, select, input[type="text"], input[type="date"], input[type="time"], input[type="password"] {
+                min-height: 44px;
+            }
+        }
     </style>
 </head>
 <body class="bg-slate-50 text-slate-800 antialiased pb-28 md:pb-32">
 
     <!-- Header / Navbar -->
-    <header class="bg-ikn-800 text-white shadow-md sticky top-0 z-50">
+    <!-- pt-[env(safe-area-inset-top)] ditambah untuk menyokong "Notch" iPhone -->
+    <header class="bg-ikn-800 text-white shadow-md sticky top-0 z-50 pt-[env(safe-area-inset-top)]">
         <div class="max-w-5xl mx-auto px-3 sm:px-6 lg:px-8 py-3 sm:py-4 flex items-center gap-3 sm:gap-4">
             <!-- Icon / Logo Rasmi IKN -->
             <div class="bg-white p-1 rounded-lg shadow-sm shrink-0 flex items-center justify-center">
                 <img src="https://i.postimg.cc/bNfD59xD/7d33a689-333e-4f65-b649-c5ea7c2dc7c2.jpg" alt="Logo IKN" class="h-9 w-9 sm:h-11 sm:w-11 object-cover rounded-md">
             </div>
             <div class="min-w-0">
-                <h1 class="text-base sm:text-xl font-bold tracking-tight leading-tight truncate">SurauCare HMI</h1>
-                <p class="text-ikn-100 text-xs sm:text-sm font-medium hidden sm:block">Penilaian Bilik Solat</p>
+                <h1 class="text-base sm:text-xl font-bold tracking-tight leading-tight truncate">Penilaian Bilik Solat</h1>
+                <p class="text-ikn-100 text-xs sm:text-sm font-medium hidden sm:block">Unit Hal Ehwal Islam, Institut Kanser Negara</p>
                 <p class="text-ikn-100 text-[10px] font-medium sm:hidden">IKN Putrajaya</p>
             </div>
             <!-- Admin Login / Logout Button -->
@@ -274,7 +292,7 @@
                                 <th class="py-3 px-3 sm:px-4 font-semibold">Tarikh & Masa</th>
                                 <th class="py-3 px-3 sm:px-4 font-semibold">Bilik Solat</th>
                                 <th class="py-3 px-3 sm:px-4 font-semibold text-center">Skor</th>
-                                <th class="py-3 px-3 sm:px-4 font-semibold text-center">Tindakan</th>
+                                <th id="thTindakanRekod" class="py-3 px-3 sm:px-4 font-semibold text-center hidden">Tindakan</th>
                             </tr>
                         </thead>
                         <tbody id="tbodyRekod" class="text-xs sm:text-sm divide-y divide-slate-100 text-slate-700">
@@ -287,7 +305,7 @@
                 <div id="paginationContainer" class="bg-slate-50 border-t border-slate-200 px-3 sm:px-4 py-3 flex flex-col sm:flex-row items-center justify-between hidden gap-3">
                     <div class="text-center sm:text-left w-full sm:w-auto">
                         <p class="text-xs sm:text-sm text-slate-700">
-                            Papar <span class="font-medium text-slate-900" id="pageStart">1</span> hingga <span class="font-medium text-slate-900" id="pageEnd">27</span> dari <span class="font-medium text-slate-900" id="pageTotal">27</span> rekod
+                            Papar <span class="font-medium text-slate-900" id="pageStart">1</span> hingga <span class="font-medium text-slate-900" id="pageEnd">26</span> dari <span class="font-medium text-slate-900" id="pageTotal">26</span> rekod
                         </p>
                     </div>
                     <div class="w-full sm:w-auto flex justify-center">
@@ -573,7 +591,7 @@
 
         // Pembolehubah Pagination Rekod
         let currentPage = 1;
-        const itemsPerPage = 27; 
+        const itemsPerPage = 26; 
         let filteredRekodData = [];
 
         let senaraiBilik = [];
@@ -586,6 +604,7 @@
 
         // --- 2. INITIALIZATION ---
         document.addEventListener('DOMContentLoaded', async () => {
+            setupPWA();
             setupBilikListener(); 
             initTarikhMasa();
             janaBorangPenilaian();
@@ -597,6 +616,41 @@
             
             initFilterOptions(); 
         });
+
+        function setupPWA() {
+            try {
+                // Bina Manifest PWA Dinamik untuk Bypass isu Cross-Origin/Data URI di Chrome Android
+                const manifestJSON = {
+                    "name": "Sistem Penilaian Bilik Solat IKN",
+                    "short_name": "SurauCare",
+                    "start_url": window.location.href.split('?')[0],
+                    "display": "standalone",
+                    "theme_color": "#115e59",
+                    "background_color": "#f8fafc",
+                    "icons": [{
+                        "src": "https://i.postimg.cc/bNfD59xD/7d33a689-333e-4f65-b649-c5ea7c2dc7c2.jpg",
+                        "sizes": "512x512",
+                        "type": "image/jpeg",
+                        "purpose": "any maskable"
+                    }]
+                };
+                const manifestBlob = new Blob([JSON.stringify(manifestJSON)], {type: 'application/json'});
+                const dynamicManifest = document.getElementById('dynamic-manifest');
+                if (dynamicManifest) {
+                    dynamicManifest.href = URL.createObjectURL(manifestBlob);
+                }
+
+                // Dummy Service Worker wajib untuk trigger 'Add to Home Screen' di peranti Android/Chrome
+                // Menggunakan string biasa "" berbanding template string `` bagi mengelak ralat parser di sesetengah peranti
+                const swCode = "self.addEventListener('fetch', function(e) {});";
+                const swBlob = new Blob([swCode], {type: 'application/javascript'});
+                if ('serviceWorker' in navigator) {
+                    navigator.serviceWorker.register(URL.createObjectURL(swBlob)).catch(err => console.log('SW error:', err));
+                }
+            } catch(e) {
+                console.error("Gagal menetapkan PWA:", e);
+            }
+        }
 
         // FETCH PASSWORD DARI GOOGLE SHEET
         async function muatPasswordDariGoogleSheet() {
@@ -614,7 +668,6 @@
         }
 
         // --- 3. PENGURUSAN SENARAI BILIK ---
-
         function setupBilikListener() {
             document.getElementById('namaBilik').addEventListener('change', function() {
                 const bilikTerpilih = senaraiBilik.find(b => b.id == this.value);
@@ -872,7 +925,6 @@
             });
         }
 
-
         // --- 4. UI TAB NAVIGATION ---
         function cubatukarTab(tab) {
             if ((tab === 'borang' || tab === 'pentadbiran') && !isAdminUnlocked) {
@@ -988,6 +1040,7 @@
             const textAdminAuth = document.getElementById('textAdminAuth');
             const iconLockBorang = document.getElementById('iconLockBorang');
             const iconLockPentadbiran = document.getElementById('iconLockPentadbiran');
+            const thTindakanRekod = document.getElementById('thTindakanRekod');
             
             if (isAdminUnlocked) {
                 iconLocked.classList.add('hidden');
@@ -996,6 +1049,7 @@
                 
                 iconLockBorang.classList.add('hidden');
                 iconLockPentadbiran.classList.add('hidden');
+                if(thTindakanRekod) thTindakanRekod.classList.remove('hidden');
             } else {
                 iconUnlocked.classList.add('hidden');
                 iconLocked.classList.remove('hidden');
@@ -1003,6 +1057,7 @@
                 
                 iconLockBorang.classList.remove('hidden');
                 iconLockPentadbiran.classList.remove('hidden');
+                if(thTindakanRekod) thTindakanRekod.classList.add('hidden');
             }
             
             if (!document.getElementById('viewRekod').classList.contains('hidden')) {
